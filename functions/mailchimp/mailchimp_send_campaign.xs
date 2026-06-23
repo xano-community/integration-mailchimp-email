@@ -6,6 +6,7 @@ function "mailchimp_send_campaign" {
     text from_name { description = "Sender name displayed to recipients" }
     text reply_to { description = "Reply-to email address" }
     text title? { description = "Internal campaign title" }
+    text preview_text? { description = "Preview text shown in inbox previews" }
     text html { description = "HTML content of the email" }
   }
   stack {
@@ -16,7 +17,7 @@ function "mailchimp_send_campaign" {
     api.request {
       url = "https://" ~ $dc ~ ".api.mailchimp.com/3.0/campaigns"
       method = "POST"
-      headers = ["Authorization: Bearer " ~ $env.MAILCHIMP_API_KEY, "Content-Type: application/json"]
+      headers = ["Authorization: Basic " ~ (("anystring:" ~ $env.MAILCHIMP_API_KEY)|base64_encode), "Content-Type: application/json"]
       params = {
         type: "regular",
         recipients: { list_id: $input.list_id },
@@ -24,7 +25,8 @@ function "mailchimp_send_campaign" {
           subject_line: $input.subject,
           from_name: $input.from_name,
           reply_to: $input.reply_to,
-          title: $campaign_title
+          title: $campaign_title,
+          preview_text: ($input.preview_text ?? "")
         }
       }
       mock = {
@@ -34,7 +36,7 @@ function "mailchimp_send_campaign" {
 
     precondition ($create_result.response.status == 200) {
       error_type = "standard"
-      error = "Mailchimp create campaign error: " ~ $create_result.response.result
+      error = "Mailchimp create campaign error: " ~ ($create_result.response.result|json_encode)
     }
 
     var $campaign_id { value = $create_result.response.result|get:"id" }
@@ -43,7 +45,7 @@ function "mailchimp_send_campaign" {
     api.request {
       url = "https://" ~ $dc ~ ".api.mailchimp.com/3.0/campaigns/" ~ $campaign_id ~ "/content"
       method = "PUT"
-      headers = ["Authorization: Bearer " ~ $env.MAILCHIMP_API_KEY, "Content-Type: application/json"]
+      headers = ["Authorization: Basic " ~ (("anystring:" ~ $env.MAILCHIMP_API_KEY)|base64_encode), "Content-Type: application/json"]
       params = {
         html: $input.html
       }
@@ -54,14 +56,14 @@ function "mailchimp_send_campaign" {
 
     precondition ($content_result.response.status == 200) {
       error_type = "standard"
-      error = "Mailchimp set content error: " ~ $content_result.response.result
+      error = "Mailchimp set content error: " ~ ($content_result.response.result|json_encode)
     }
 
     // Step 3: Send the campaign
     api.request {
       url = "https://" ~ $dc ~ ".api.mailchimp.com/3.0/campaigns/" ~ $campaign_id ~ "/actions/send"
       method = "POST"
-      headers = ["Authorization: Bearer " ~ $env.MAILCHIMP_API_KEY, "Content-Type: application/json"]
+      headers = ["Authorization: Basic " ~ (("anystring:" ~ $env.MAILCHIMP_API_KEY)|base64_encode), "Content-Type: application/json"]
       params = {}
       mock = {
         "creates and sends campaign": { response: { status: 204, result: "" } }
@@ -70,7 +72,7 @@ function "mailchimp_send_campaign" {
 
     precondition ($send_result.response.status == 204) {
       error_type = "standard"
-      error = "Mailchimp send campaign error: " ~ $send_result.response.result
+      error = "Mailchimp send campaign error: " ~ ($send_result.response.result|json_encode)
     }
 
     var $result {

@@ -28,7 +28,7 @@ function "mailchimp_add_subscriber" {
     api.request {
       url = "https://" ~ $dc ~ ".api.mailchimp.com/3.0/lists/" ~ $input.list_id ~ "/members/" ~ $subscriber_hash
       method = "PUT"
-      headers = ["Authorization: Bearer " ~ $env.MAILCHIMP_API_KEY, "Content-Type: application/json"]
+      headers = ["Authorization: Basic " ~ (("anystring:" ~ $env.MAILCHIMP_API_KEY)|base64_encode), "Content-Type: application/json"]
       params = $params
       mock = {
         "adds subscriber successfully": { response: { status: 200, result: { id: "abc123def456", email_address: "user@example.com", status: "subscribed", list_id: "abc12345", full_name: "Jane Doe", timestamp_opt: "2024-01-15T10:30:00+00:00" } } }
@@ -37,7 +37,7 @@ function "mailchimp_add_subscriber" {
 
     precondition ($api_result.response.status == 200) {
       error_type = "standard"
-      error = "Mailchimp API error: " ~ $api_result.response.result
+      error = "Mailchimp API error: " ~ ($api_result.response.result|json_encode)
     }
 
     var $result { value = $api_result.response.result }
